@@ -121,9 +121,15 @@ const Products = () => {
     try {
       await addToCart(product, 1);
       // Note: The snackbar is now handled by the CartContext
+      return true;
     } catch (error) {
       console.error('Add to cart failed:', error);
-      // The error is already handled by CartContext, but we can add additional handling here if needed
+      // CartContext is expected to surface fail-mode errors via snackbar. This fallback prevents silent
+      // failures (and avoids unhandled promise rejections if callers forget to await).
+      if (!attemptTracker.getFailMode()) {
+        showError(error?.message || 'Failed to add item to cart. Please try again.');
+      }
+      return false;
     }
   };
 
@@ -387,10 +393,17 @@ const Products = () => {
             variant="contained"
             color="primary"
             startIcon={<CartIcon />}
-            onClick={(e) => {
+            onClick={async (e) => {
               e.preventDefault();
               e.stopPropagation();
-              handleAddToCart(product);
+              // React event handlers don't automatically handle rejected promises; always `await` + `catch`
+              // to prevent unhandled promise rejections in production.
+              try {
+                await handleAddToCart(product);
+              } catch (error) {
+                console.error('Add to cart click handler failed:', error);
+                showError(error?.message || 'Failed to add item to cart. Please try again.');
+              }
             }}
             onMouseDown={(e) => {
               e.preventDefault();

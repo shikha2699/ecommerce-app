@@ -41,20 +41,42 @@ export const CartProvider = ({ children }) => {
 
   // Add item to cart with quantity management - implements fail/success pattern
   const addToCart = async (product, quantity = 1) => {
+    // Normalize inputs early so callers can't accidentally trigger TypeErrors (which can become unhandled
+    // promise rejections if the calling UI handler doesn't await).
+    const parsedQuantity = Number(quantity);
+    const safeQuantity = Number.isFinite(parsedQuantity) && parsedQuantity > 0
+      ? Math.floor(parsedQuantity)
+      : 1;
+    
+    if (!product || typeof product !== 'object') {
+      const errorMessage = 'Failed to add item to cart. Invalid product.';
+      showError(errorMessage);
+      throw new Error(errorMessage);
+    }
+    
+    const productTitle = product.title || 'Item';
+    const productId = product.id;
+    
+    if (productId === undefined || productId === null) {
+      const errorMessage = 'Failed to add item to cart. Invalid product ID.';
+      showError(errorMessage);
+      throw new Error(errorMessage);
+    }
+    
     // Check if fail mode is enabled from navbar checkbox
     const failModeEnabled = attemptTracker.getFailMode();
     
     // Generate error based on checkbox flag in navbar
     if (failModeEnabled) {
       // Make a real API call that will fail
-      const errorMessage = `Failed to add ${product.title} to cart. Please try again.`;
+      const errorMessage = `Failed to add ${productTitle} to cart. Please try again.`;
       showError(errorMessage);
       
       // Make the API call that will fail
       await fetch('/api/cart/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: product.id, quantity })
+        body: JSON.stringify({ productId, quantity: safeQuantity })
       });
       
       // If we reach here, the API call succeeded (which shouldn't happen), but we still want to fail
@@ -63,23 +85,23 @@ export const CartProvider = ({ children }) => {
     
     // Success - add item to cart (only reaches here if fail mode is disabled)
     setCartItems(prevItems => {
-      const existingItem = prevItems.find(item => item.id === product.id);
+      const existingItem = prevItems.find(item => item.id === productId);
       
       if (existingItem) {
         // Update quantity if item already exists
         return prevItems.map(item =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+          item.id === productId
+            ? { ...item, quantity: item.quantity + safeQuantity }
             : item
         );
       } else {
         // Add new item to cart
-        return [...prevItems, { ...product, quantity }];
+        return [...prevItems, { ...product, quantity: safeQuantity }];
       }
     });
     
     // Show success message only if we reach here (fail mode is disabled)
-    showSuccess(`${product.title} added to cart successfully!`);
+    showSuccess(`${productTitle} added to cart successfully!`);
     return true; // Indicate success
   };
 

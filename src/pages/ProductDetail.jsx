@@ -147,20 +147,21 @@ const ProductDetail = () => {
         return;
       }
       
-      // Add to cart successfully
-      addToCart({
-        id: safeProduct.id,
-        title: safeProduct.title,
-        price: safeProduct.price,
-        image: safeProduct.image,
-        quantity: quantity,
-      });
-      
-      showSuccess(`${safeProduct.title} added to cart (${quantity} ${quantity === 1 ? 'item' : 'items'})`);
+      // Always `await` async cart operations so rejections are caught here (React won't catch them for us).
+      // CartContext owns the success snackbar globally; keeping it centralized avoids duplicate snackbars.
+      await addToCart(
+        {
+          id: safeProduct.id,
+          title: safeProduct.title,
+          price: safeProduct.price,
+          image: safeProduct.image,
+        },
+        quantity
+      );
       
     } catch (error) {
       console.error('Error adding to cart:', error);
-      showError('Failed to add item to cart. Please try again.');
+      showError(error?.message || 'Failed to add item to cart. Please try again.');
     } finally {
       setAddingToCart(false);
     }
@@ -172,18 +173,21 @@ const ProductDetail = () => {
     
     try {
       // Add to cart first
-      addToCart({
-        id: safeProduct.id,
-        title: safeProduct.title,
-        price: safeProduct.price,
-        image: safeProduct.image,
-        quantity: quantity,
-      });
+      // `await` ensures failures (including fail-mode) don't become unhandled promise rejections.
+      await addToCart(
+        {
+          id: safeProduct.id,
+          title: safeProduct.title,
+          price: safeProduct.price,
+          image: safeProduct.image,
+        },
+        quantity
+      );
       // Navigate to checkout
       navigate('/checkout');
     } catch (error) {
       console.error('Error with buy now:', error);
-      showError('Failed to proceed to checkout. Please try again.');
+      showError(error?.message || 'Failed to proceed to checkout. Please try again.');
     }
   };
 
@@ -206,8 +210,14 @@ const ProductDetail = () => {
       }
     } else {
       // Fallback: copy to clipboard
-      navigator.clipboard.writeText(window.location.href);
-      showSuccess('Product link copied to clipboard!');
+      // Clipboard API is async; handle rejections to avoid unhandled promise errors in some browsers.
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        showSuccess('Product link copied to clipboard!');
+      } catch (error) {
+        console.error('Error copying product link:', error);
+        showError('Failed to copy product link. Please try again.');
+      }
     }
   };
 
