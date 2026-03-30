@@ -148,13 +148,13 @@ const ProductDetail = () => {
       }
       
       // Add to cart successfully
-      addToCart({
+      // Await the async cart operation so any rejection is handled here (prevents unhandled promise rejections in click handlers).
+      await addToCart({
         id: safeProduct.id,
         title: safeProduct.title,
         price: safeProduct.price,
         image: safeProduct.image,
-        quantity: quantity,
-      });
+      }, quantity);
       
       showSuccess(`${safeProduct.title} added to cart (${quantity} ${quantity === 1 ? 'item' : 'items'})`);
       
@@ -172,13 +172,13 @@ const ProductDetail = () => {
     
     try {
       // Add to cart first
-      addToCart({
+      // Await the async cart operation so any rejection is handled here (prevents unhandled promise rejections before navigation).
+      await addToCart({
         id: safeProduct.id,
         title: safeProduct.title,
         price: safeProduct.price,
         image: safeProduct.image,
-        quantity: quantity,
-      });
+      }, quantity);
       // Navigate to checkout
       navigate('/checkout');
     } catch (error) {
