@@ -41,21 +41,47 @@ export const CartProvider = ({ children }) => {
 
   // Add item to cart with quantity management - implements fail/success pattern
   const addToCart = async (product, quantity = 1) => {
+    const normalizedQuantity = Number(quantity);
+    const safeProduct = product && typeof product === 'object' ? product : null;
+    const safeTitle = safeProduct?.title || 'item';
+
+    // Validate inputs up front so we fail predictably (and never throw due to missing product fields).
+    // This prevents unexpected unhandled rejections when callers pass incomplete data.
+    if (!safeProduct || safeProduct.id == null) {
+      const errorMessage = 'Invalid product. Unable to add to cart.';
+      showError(errorMessage);
+      throw new Error(errorMessage);
+    }
+
+    if (!Number.isFinite(normalizedQuantity) || normalizedQuantity <= 0) {
+      const errorMessage = 'Invalid quantity. Unable to add to cart.';
+      showError(errorMessage);
+      throw new Error(errorMessage);
+    }
+
     // Check if fail mode is enabled from navbar checkbox
     const failModeEnabled = attemptTracker.getFailMode();
     
     // Generate error based on checkbox flag in navbar
     if (failModeEnabled) {
       // Make a real API call that will fail
-      const errorMessage = `Failed to add ${product.title} to cart. Please try again.`;
+      const errorMessage = `Failed to add ${safeTitle} to cart. Please try again.`;
       showError(errorMessage);
       
       // Make the API call that will fail
-      await fetch('/api/cart/add', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: product.id, quantity })
-      });
+      try {
+        await fetch('/api/cart/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId: safeProduct.id, quantity: normalizedQuantity })
+        });
+      } catch (fetchError) {
+        // Intentionally swallow the network error here: fail-mode always throws `errorMessage`
+        // so callers get a consistent, user-friendly error.
+        if (import.meta?.env?.DEV) {
+          console.error('Fail-mode cart add request failed:', fetchError);
+        }
+      }
       
       // If we reach here, the API call succeeded (which shouldn't happen), but we still want to fail
       throw new Error(errorMessage);
@@ -63,23 +89,23 @@ export const CartProvider = ({ children }) => {
     
     // Success - add item to cart (only reaches here if fail mode is disabled)
     setCartItems(prevItems => {
-      const existingItem = prevItems.find(item => item.id === product.id);
+      const existingItem = prevItems.find(item => item.id === safeProduct.id);
       
       if (existingItem) {
         // Update quantity if item already exists
         return prevItems.map(item =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
+          item.id === safeProduct.id
+            ? { ...item, quantity: item.quantity + normalizedQuantity }
             : item
         );
       } else {
         // Add new item to cart
-        return [...prevItems, { ...product, quantity }];
+        return [...prevItems, { ...safeProduct, quantity: normalizedQuantity }];
       }
     });
     
     // Show success message only if we reach here (fail mode is disabled)
-    showSuccess(`${product.title} added to cart successfully!`);
+    showSuccess(`${safeTitle} added to cart (${normalizedQuantity} ${normalizedQuantity === 1 ? 'item' : 'items'})`);
     return true; // Indicate success
   };
 

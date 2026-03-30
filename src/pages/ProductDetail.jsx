@@ -51,7 +51,6 @@ import { productAPI } from '../services/api';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useSnackbar } from '../contexts/SnackbarContext';
-import attemptTracker from '../utils/attemptTracker';
 
 // Generate sample reviews for demonstration
 const generateReviews = (totalReviews) => {
@@ -92,7 +91,7 @@ const ProductDetail = () => {
   const navigate = useNavigate();
   const { addToCart, cartItems } = useCart();
   const { isAuthenticated } = useAuth();
-  const { showSuccess, showError } = useSnackbar();
+  const { showSuccess } = useSnackbar();
   
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -138,29 +137,22 @@ const ProductDetail = () => {
     try {
       setAddingToCart(true);
       
-      // Check if fail mode is enabled
-      const failModeEnabled = attemptTracker.getFailMode();
-      
-      if (failModeEnabled) {
-        // Simulate failure
-        showError('Failed to add item to cart. Please try again.');
-        return;
-      }
-      
-      // Add to cart successfully
-      addToCart({
-        id: safeProduct.id,
-        title: safeProduct.title,
-        price: safeProduct.price,
-        image: safeProduct.image,
-        quantity: quantity,
-      });
-      
-      showSuccess(`${safeProduct.title} added to cart (${quantity} ${quantity === 1 ? 'item' : 'items'})`);
+      // Await the async CartContext action so any rejection is caught here (prevents unhandled promise rejections).
+      // CartContext is responsible for user-visible success/error snackbars.
+      await addToCart(
+        {
+          id: safeProduct.id,
+          title: safeProduct.title,
+          price: safeProduct.price,
+          image: safeProduct.image,
+          category: safeProduct.category,
+        },
+        quantity
+      );
       
     } catch (error) {
       console.error('Error adding to cart:', error);
-      showError('Failed to add item to cart. Please try again.');
+      // Error snackbar is already handled inside CartContext.
     } finally {
       setAddingToCart(false);
     }
@@ -172,18 +164,22 @@ const ProductDetail = () => {
     
     try {
       // Add to cart first
-      addToCart({
-        id: safeProduct.id,
-        title: safeProduct.title,
-        price: safeProduct.price,
-        image: safeProduct.image,
-        quantity: quantity,
-      });
+      // Await the async CartContext action so failures are catchable (prevents unhandled promise rejections).
+      await addToCart(
+        {
+          id: safeProduct.id,
+          title: safeProduct.title,
+          price: safeProduct.price,
+          image: safeProduct.image,
+          category: safeProduct.category,
+        },
+        quantity
+      );
       // Navigate to checkout
       navigate('/checkout');
     } catch (error) {
       console.error('Error with buy now:', error);
-      showError('Failed to proceed to checkout. Please try again.');
+      // Error snackbar is already handled inside CartContext.
     }
   };
 
