@@ -201,7 +201,8 @@ const Checkout = () => {
       });
       
       // Clear cart and navigate to confirmation
-      clearCart();
+      // Await the async cart operation so any rejection is handled here (prevents unhandled promise rejections during checkout).
+      await clearCart();
       
       // Show success message only if we reach here (no error was thrown)
       showSuccess(`Order placed successfully! Order ID: ${paymentResult.orderId}`);
