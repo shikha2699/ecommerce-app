@@ -138,14 +138,15 @@ const Checkout = () => {
   };
 
   // Handle next step - simplified
-  const handleNext = () => {
+  // Made async so we can await async operations and reliably catch rejections upstream.
+  const handleNext = async () => {
     setError('');
     
     if (activeStep === 0 && !validateShipping()) return;
     if (activeStep === 1 && !validatePayment()) return;
     
     if (activeStep === steps.length - 1) {
-      handlePlaceOrder();
+      await handlePlaceOrder();
     } else {
       setActiveStep((prevStep) => prevStep + 1);
     }
@@ -201,7 +202,8 @@ const Checkout = () => {
       });
       
       // Clear cart and navigate to confirmation
-      clearCart();
+      // Await the async CartContext action so any rejection is caught here (prevents unhandled promise rejections).
+      await clearCart();
       
       // Show success message only if we reach here (no error was thrown)
       showSuccess(`Order placed successfully! Order ID: ${paymentResult.orderId}`);
